@@ -4,9 +4,6 @@ from pydantic import BaseModel, Field
 from app.db import db, tx
 from app.services import gap as gap_svc
 from app.services.common import rows
-from app.services import probe_bucket_shade
-from app.services import probe_bucket_shade_panel
-from app.services import probe_bucket_shade_ledger
 
 router = APIRouter(tags=["对读屏"])
 
@@ -19,7 +16,9 @@ def _gap_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=400, detail=str(exc))
 
 
-def _surface_align_impl():
+@router.get("/对读")
+def align_view():
+    # 直接返回证据链投影：不做任何 surface/pb 覆盖，健康宣称只来自 gap_view 的重放。
     with db() as conn:
         pods = rows(
             conn.execute(
@@ -95,10 +94,3 @@ def set_source(body: SourceIn):
                 return gap_svc.set_source(conn, body.source)
         except (gap_svc.GapInvalid, gap_svc.GapConflict) as exc:
             raise _gap_error(exc)
-
-@router.get("/对读")
-def align_view():
-    out = _surface_align_impl()
-    with db() as _sc:
-        return probe_bucket_shade_panel.panel_align_overlay(probe_bucket_shade.overlay_overview(out, _sc), _sc)
-

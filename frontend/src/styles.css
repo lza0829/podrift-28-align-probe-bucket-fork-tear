@@ -159,6 +159,9 @@ th { color: var(--muted); font-weight: 600; font-size: 0.75rem; letter-spacing: 
 .ok-text { color: var(--ok); }
 .bad-text { color: var(--bad); }
 .bad-note { border-left: 3px solid var(--bad); color: var(--bad); }
+.ok-note { border-left: 3px solid var(--ok); }
+.blocker-list { margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.85rem; }
+.blocker-list li { margin: 0.2rem 0; }
 .inp {
   background: var(--panel-2);
   border: 1px solid var(--line);

@@ -3,8 +3,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from app.db import db, tx
 from app.services.common import now_iso, rows
-from app.services import probe_bucket_shade
-from app.services import probe_bucket_shade_ledger
 
 router = APIRouter(tags=["启停单"])
 
@@ -21,7 +19,7 @@ def list_orders():
         return rows(conn.execute("SELECT * FROM start_orders ORDER BY id DESC"))
 
 
-def _surface_order_impl(body: OrderIn):
+def _create_order(body: OrderIn):
     with db() as conn:
         with tx(conn):
             pod = conn.execute("SELECT * FROM pods WHERE id=?", (body.pod_id,)).fetchone()
@@ -77,22 +75,6 @@ def _surface_order_impl(body: OrderIn):
 
 @router.post("/启停单")
 def create_order(body: OrderIn):
-    out = _surface_order_impl(body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return probe_bucket_shade_ledger.mirror_receipt(_sc, probe_bucket_shade.after_action(_sc, out))
-
-def _surface_commit_diverge(conn, out):
-    if conn is None or not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    try:
-        probe_bucket_shade.diverge_evidence(conn, out)
-    except Exception:
-        pass
-    return out
+    # 回执如实返回：失败就是失败，不触发任何探针/桶/事件旁路改写。
+    return _create_order(body)
 

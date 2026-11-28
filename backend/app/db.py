@@ -105,14 +105,42 @@ def init_schema(conn: sqlite3.Connection) -> None:
           value TEXT NOT NULL
         );
         -- 对读屏物化缺口桶（单行）。gap_count 是物化值，bucket_version 供并发乐观校验。
+        -- last_event_id 回指 events 里本次桶变动的同笔事件，供审计时序核对。
         CREATE TABLE IF NOT EXISTS probe_gap_bucket (
           id INTEGER PRIMARY KEY CHECK (id = 1),
           gap_count INTEGER NOT NULL,
           bucket_version INTEGER NOT NULL DEFAULT 0,
           refreshed_at TEXT,
-          refreshed_by TEXT
+          refreshed_by TEXT,
+          last_event_id INTEGER
         );
-        INSERT OR IGNORE INTO probe_gap_bucket(id, gap_count, bucket_version, refreshed_at, refreshed_by)
-          VALUES (1, 0, 0, NULL, '初始化');
+        -- 桶变动审计流水：每次桶动在同一事务追加一行，审计按版本链回放，
+        -- 验「版本连续、事件可回指、终值等于桶现值」。
+        CREATE TABLE IF NOT EXISTS probe_gap_bucket_journal (
+          id INTEGER PRIMARY KEY,
+          bucket_version INTEGER NOT NULL UNIQUE,
+          event_id INTEGER NOT NULL,
+          gap_count INTEGER NOT NULL,
+          at TEXT NOT NULL,
+          by TEXT NOT NULL,
+          FOREIGN KEY(event_id) REFERENCES events(id)
+        );
         """
+    )
+    # 旧库补列（全新库该列已随建表存在）；必须先补列再做种子插入，否则旧表上 INSERT 会缺列。
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(probe_gap_bucket)").fetchall()}
+    if "last_event_id" not in cols:
+        conn.execute("ALTER TABLE probe_gap_bucket ADD COLUMN last_event_id INTEGER")
+    conn.execute(
+        "INSERT OR IGNORE INTO probe_gap_bucket"
+        "(id, gap_count, bucket_version, refreshed_at, refreshed_by, last_event_id) "
+        "VALUES (1, 0, 0, NULL, '初始化', NULL)"
+    )
+    # 清掉历史假齐绿面板写入的旁路键（这些键不属于任何真源规格）。
+    conn.execute(
+        "DELETE FROM settings WHERE key IN "
+        "('veil_snap_pbucket28','veil_ok_pbucket28','veil_ord_pbucket28',"
+        "'mask_last_pbucket28','mask_ok_pbucket28','facade_last_pbucket28',"
+        "'facade_ok_pbucket28','panel_last_pbucket28','panel_ok_pbucket28',"
+        "'surface_ok','surface_last','ledger_tag')"
     )

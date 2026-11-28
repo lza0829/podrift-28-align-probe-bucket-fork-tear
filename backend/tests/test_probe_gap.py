@@ -118,10 +118,10 @@ def test_partial_failure_rolls_back_both(client, monkeypatch):
     pod = 1
     old_streak = 0
 
-    # 让桶推进在探针行已写之后抛错，验证整笔回滚
+    # 让桶推进在探针行/事件已写之后抛错，验证整笔回滚
     orig = gap_svc._advance_bucket
 
-    def boom(conn, delta, by):
+    def boom(conn, delta, by, event_id):
         raise RuntimeError("模拟桶写入失败")
 
     monkeypatch.setattr(gap_svc, "_advance_bucket", boom)

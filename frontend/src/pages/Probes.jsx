@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
-const surface_panel_pbucket28 = true
-const surfaceRead_pbucket28 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Probes() {
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState("");

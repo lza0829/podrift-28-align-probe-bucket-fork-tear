@@ -59,11 +59,13 @@ def _seed(conn) -> None:
         "INSERT INTO settings(key, value) VALUES (?,?)",
         (gap_svc.SOURCE_KEY, gap_svc.DEFAULT_SOURCE),
     )
-    # 物化桶从连击真值起步，避免种子即双账。
-    conn.execute(
-        "UPDATE probe_gap_bucket SET gap_count=?, bucket_version=0, refreshed_at=?, refreshed_by=? WHERE id=1",
-        (gap_svc.streak_gap_count(conn, gap_svc.DEFAULT_THRESHOLD), ts, "种子"),
-    )
+    # 物化桶从连击真值起步，走统一桶写口：种子即落事件与审计流水，不起双账。
+    seed_gap = gap_svc.streak_gap_count(conn, gap_svc.DEFAULT_THRESHOLD)
+    event_id = conn.execute(
+        "INSERT INTO events(kind, ref, detail, at) VALUES (?,?,?,?)",
+        ("种子", "缺口桶", f"种子初始化缺口桶 {seed_gap}", ts),
+    ).lastrowid
+    gap_svc._write_bucket(conn, seed_gap, by="种子", event_id=int(event_id), ts=ts)
     conn.execute(
         "INSERT INTO events(kind, ref, detail, at) VALUES (?,?,?,?)",
         ("种子", "系统", "舱隙底座初始化", ts),

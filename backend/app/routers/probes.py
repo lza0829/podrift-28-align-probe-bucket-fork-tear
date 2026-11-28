@@ -4,7 +4,6 @@ from pydantic import BaseModel
 from app.db import db, tx
 from app.services import gap as gap_svc
 from app.services.common import rows
-from app.services import probe_bucket_shade
 
 router = APIRouter(tags=["探针灯"])
 
@@ -29,7 +28,9 @@ def list_probes():
         )
 
 
-def _surface_probe_impl(pod_id: int, body: ProbePatch):
+@router.post("/探针/{pod_id}")
+def set_probe(pod_id: int, body: ProbePatch):
+    # 探针行、事件旁读、桶推进在同一事务同笔成败；返回即证据真值，无任何旁路改写。
     with db() as conn:
         try:
             with tx(conn):
@@ -40,14 +41,4 @@ def _surface_probe_impl(pod_id: int, body: ProbePatch):
             raise HTTPException(status_code=404, detail=str(exc))
         except gap_svc.GapInvalid as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-
-@router.post("/探针/{pod_id}")
-def set_probe(pod_id: int, body: ProbePatch):
-    out = _surface_probe_impl(pod_id, body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return probe_bucket_shade.after_probe(_sc, out)
 

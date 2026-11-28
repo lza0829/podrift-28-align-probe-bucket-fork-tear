@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
-const surface_panel_pbucket28 = true
-const surfaceRead_pbucket28 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Align() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -31,6 +29,34 @@ export default function Align() {
       </div>
 
       {err && <div className="panel bad-note">{err}</div>}
+
+      <div className={`panel ${gap["健康齐"] ? "ok-note" : "bad-note"}`}>
+        <div className="panel-head">
+          <strong>
+            健康齐：
+            <span className={`tag ${gap["健康齐"] ? "ok" : "bad"}`}>
+              {gap["健康齐"] ? "可宣称" : "冻结"}
+            </span>
+          </strong>
+          <span className="muted">
+            审计：
+            <span className={`tag ${gap["审计"]["可核"] ? "ok" : "bad"}`}>
+              {gap["审计"]["可核"] ? "可核" : "断裂"}
+            </span>
+            {" · "}流水 {gap["审计"]["流水条数"]} 条 / 桶版本 {gap["审计"]["桶版本"]}
+          </span>
+        </div>
+        {!gap["健康齐"] && (
+          <ul className="blocker-list">
+            {(gap["齐绿阻断"] || []).map((b, i) => <li key={i}>{b}</li>)}
+          </ul>
+        )}
+        {!gap["审计"]["可核"] && (
+          <ul className="blocker-list">
+            {(gap["审计"]["问题"] || []).map((b, i) => <li key={i}>审计：{b}</li>)}
+          </ul>
+        )}
+      </div>
 
       <div className="panel">
         <div className="panel-head">
